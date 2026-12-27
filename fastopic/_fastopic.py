@@ -96,13 +96,10 @@ class fastopic(nn.Module):
             dist = pairwise_euclidean_distance(doc_embeddings, topic_embeddings)
             train_dist = pairwise_euclidean_distance(train_doc_embeddings, topic_embeddings)
 
-            exp_dist = torch.exp(-dist / self.theta_temp)
-            exp_train_dist = torch.exp(-train_dist / self.theta_temp)
-
-            theta = exp_dist / (exp_train_dist.sum(0))
-            theta = theta / theta.sum(1, keepdim=True)
-
-            return theta
+            # Normalize in log space so distant embeddings do not give 0/0.
+            log_normalizer = torch.logsumexp(-train_dist / self.theta_temp, dim=0)
+            logits = -dist / self.theta_temp - log_normalizer
+            return torch.softmax(logits, dim=1)
 
     def forward(self, train_bow, doc_embeddings):
         loss_DT, transp_DT = self.DT_ETP(doc_embeddings, self.topic_embeddings)
